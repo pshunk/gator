@@ -14,33 +14,45 @@ type Config struct {
 
 func Read() (Config, error) {
 	config := Config{}
-	homeDir, err := os.UserHomeDir()
+	filepath, err := getConfigFilePath()
 	if err != nil {
 		return config, err
 	}
-	filepath := homeDir + configFileName
-	file, err := os.ReadFile(filepath)
+	file, err := os.Open(filepath)
 	if err != nil {
 		return config, err
 	}
-	err = json.Unmarshal(file, &config)
+
+	defer file.Close()
+
+	decoder := json.NewDecoder(file)
+	err = decoder.Decode(&config)
 	return config, err
 }
 
-func (c Config) SetUser() error {
+func (c Config) SetUser(username string) error {
+	c.CurrentUserName = username
+	filepath, err := getConfigFilePath()
+	if err != nil {
+		return err
+	}
+	file, err := os.Create(filepath)
+	if err != nil {
+		return err
+	}
+
+	defer file.Close()
+
+	encoder := json.NewEncoder(file)
+	err = encoder.Encode(&c)
+	return err
+}
+
+func getConfigFilePath() (string, error) {
 	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		return err
+		return "", err
 	}
-	filepath := homeDir + configFileName
-	err = os.Remove(filepath)
-	if err != nil {
-		return err
-	}
-	bytes, err := json.Marshal(c)
-	if err != nil {
-		return err
-	}
-	err = os.WriteFile(filepath, bytes, os.ModeAppend)
-	return err
+	filepath := homeDir + "/" + configFileName
+	return filepath, err
 }
